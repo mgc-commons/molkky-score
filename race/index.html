@@ -1,0 +1,2169 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>有馬記念風 馬券抽選レース</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Hiragino Sans", "Meiryo", "Yu Gothic", sans-serif;
+    background: #0d2b14;
+    color: #f5f5f5;
+    min-height: 100vh;
+  }
+  header {
+    background: linear-gradient(90deg, #1b5e20, #2e7d32);
+    padding: 14px 20px;
+    text-align: center;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+  }
+  header h1 { margin: 0; font-size: 22px; letter-spacing: 1px; }
+  .screen { display: none; padding: 20px; max-width: 1040px; margin: 0 auto; }
+  .screen.active { display: block; }
+
+  .section-title {
+    font-size: 18px;
+    border-left: 5px solid #ffc107;
+    padding-left: 10px;
+    margin: 14px 0 10px;
+  }
+  .going-banner {
+    background: rgba(255,255,255,0.08);
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-size: 15px;
+    margin-bottom: 8px;
+  }
+  .going-banner strong { color: #ffeb3b; font-size: 17px; }
+
+  canvas#paddock {
+    width: 100%;
+    height: auto;
+    border-radius: 10px;
+    border: 3px solid #1a1a1a;
+    display: block;
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.5);
+  }
+  .paddock-tools { text-align: right; margin-top: 6px; }
+  .zoom-reset {
+    padding: 6px 14px;
+    font-size: 13px;
+    font-weight: bold;
+    border: 2px solid #ffc107;
+    border-radius: 8px;
+    background: transparent;
+    color: #ffc107;
+    cursor: pointer;
+  }
+
+  .horse-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 10px;
+  }
+  .horse-card {
+    background: #fff;
+    color: #222;
+    border-radius: 12px;
+    padding: 12px;
+    cursor: pointer;
+    border: 3px solid transparent;
+    transition: transform 0.15s, border-color 0.15s;
+    position: relative;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  .horse-card:hover { transform: translateY(-3px); }
+  .horse-card.selected { border-color: #ffc107; box-shadow: 0 0 12px rgba(255,193,7,0.6); }
+  .card-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+  .gate {
+    display: inline-block;
+    width: 26px; height: 26px;
+    line-height: 26px;
+    border-radius: 50%;
+    text-align: center;
+    font-weight: bold;
+    font-size: 13px;
+    flex-shrink: 0;
+    border: 1px solid #555;
+  }
+  .card-name { font-size: 15px; font-weight: bold; }
+  .odds {
+    position: absolute; top: 10px; right: 10px;
+    background: #ffc107; color: #222;
+    padding: 2px 8px; border-radius: 6px; font-size: 12px; font-weight: bold;
+  }
+  .card-jockey {
+    margin-top: 6px;
+    padding: 5px 7px;
+    background: #f1f8e9;
+    border-radius: 6px;
+    font-size: 12px;
+    color: #33691e;
+  }
+  .cond {
+    display: inline-block;
+    padding: 1px 8px;
+    border-radius: 6px;
+    font-size: 12px;
+    color: #fff;
+    font-weight: bold;
+  }
+
+  .pad-detail {
+    background: #fff;
+    color: #222;
+    border-radius: 10px;
+    padding: 14px 16px;
+    min-height: 160px;
+    font-size: 14px;
+    line-height: 1.8;
+    margin-top: 12px;
+  }
+  .pad-detail h3 { margin: 0 0 6px; font-size: 18px; display: flex; align-items: center; gap: 8px; }
+  .pad-detail .comment { background: #f5f5f5; border-radius: 6px; padding: 8px; margin: 6px 0; }
+  .pad-detail .note { font-size: 12px; color: #666; margin-top: 8px; }
+  .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+  @media (max-width: 720px) { .detail-grid { grid-template-columns: 1fr; } }
+  textarea.memo {
+    width: 100%;
+    margin-top: 10px;
+    min-height: 80px;
+    border-radius: 8px;
+    border: 1px solid #ccc;
+    padding: 8px;
+    font-size: 14px;
+    font-family: inherit;
+    background: #fff;
+    color: #222;
+    box-sizing: border-box;
+  }
+
+  .prize-table {
+    margin-top: 14px;
+    background: rgba(255,255,255,0.08);
+    border-radius: 10px;
+    padding: 12px;
+    font-size: 15px;
+  }
+  .prize-table span { margin-right: 14px; white-space: nowrap; }
+  .notice { margin-top: 10px; font-size: 12px; opacity: 0.75; line-height: 1.6; }
+  .selected-info { margin-top: 10px; font-size: 16px; min-height: 24px; }
+
+  button.big {
+    padding: 14px 36px;
+    font-size: 18px;
+    font-weight: bold;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    background: #ffc107;
+    color: #222;
+    margin-top: 14px;
+    box-shadow: 0 4px 0 #b28704;
+  }
+  button.big:active { transform: translateY(3px); box-shadow: 0 1px 0 #b28704; }
+  button.big:disabled { background: #777; color: #ccc; box-shadow: none; cursor: not-allowed; }
+
+  .race-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .clock {
+    font-family: "Courier New", monospace;
+    font-size: 26px;
+    background: #000;
+    color: #39ff14;
+    padding: 4px 14px;
+    border-radius: 6px;
+  }
+  .race-status { font-size: 18px; font-weight: bold; color: #ffeb3b; }
+  .cam-buttons { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .cam-btn {
+    padding: 8px 16px;
+    font-size: 15px;
+    font-weight: bold;
+    border: 2px solid #ffc107;
+    border-radius: 8px;
+    background: transparent;
+    color: #ffc107;
+    cursor: pointer;
+  }
+  .cam-btn.active { background: #ffc107; color: #222; }
+  canvas#course {
+    width: 100%;
+    height: auto;
+    border-radius: 10px;
+    border: 3px solid #1a1a1a;
+    display: block;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.5);
+  }
+  .live-rank {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .live-item {
+    background: rgba(255,255,255,0.1);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .live-item.mine { background: rgba(255,235,59,0.3); font-weight: bold; }
+  .live-item.done { opacity: 0.6; }
+  .badge {
+    min-width: 26px; height: 26px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: bold;
+    border: 1px solid #555;
+  }
+  .commentary {
+    margin-top: 12px;
+    background: #000;
+    border-radius: 10px;
+    padding: 12px 16px;
+    height: 160px;
+    overflow-y: auto;
+    font-size: 15px;
+    line-height: 1.7;
+  }
+  .commentary .line { border-bottom: 1px dashed #333; padding: 2px 0; }
+  .commentary .line.latest { color: #ffeb3b; font-weight: bold; }
+  .race-note { font-size: 13px; opacity: 0.8; margin-top: 8px; }
+
+  .result-banner {
+    text-align: center;
+    padding: 18px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #ffb300, #ff6f00);
+    color: #fff;
+    font-size: 22px;
+    font-weight: bold;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.4);
+  }
+  .result-banner .amount { font-size: 34px; display: block; margin-top: 6px; }
+  table.result {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 16px;
+    background: #fff;
+    color: #222;
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  table.result th, table.result td { padding: 10px; border-bottom: 1px solid #ddd; text-align: center; }
+  table.result th { background: #2e7d32; color: #fff; }
+  table.result tr.mine td { background: #fff59d; font-weight: bold; }
+  table.result tr.first td { color: #c62828; }
+  button.sub {
+    padding: 12px 22px;
+    font-size: 15px;
+    font-weight: bold;
+    border: 2px solid #ffc107;
+    border-radius: 8px;
+    background: transparent;
+    color: #ffc107;
+    cursor: pointer;
+    margin-top: 14px;
+  }
+  .center { text-align: center; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🏇 有馬記念風 馬券抽選レース 🏇</h1>
+</header>
+
+<!-- ============ ① 出走表・パドック画面 ============ -->
+<section id="screen-paddock" class="screen active">
+  <div class="going-banner" id="goingBanner"></div>
+
+  <div class="section-title">パドック（横から見た周回）※馬をクリックするとズームします</div>
+  <canvas id="paddock" width="960" height="380"></canvas>
+  <div class="paddock-tools">
+    <button class="zoom-reset" id="zoomResetBtn">🔍 ズームを戻す</button>
+  </div>
+
+  <div class="section-title">出走表</div>
+  <div class="horse-grid" id="horseGrid"></div>
+
+  <div class="pad-detail" id="padDetail">馬をクリック（またはパドックの馬をクリック）すると詳細が見られます。</div>
+  <textarea class="memo" id="padMemo" placeholder="予想メモ（自由に書けます。例：○番は気配が良い、△番はイレこみ気味 など）"></textarea>
+
+  <div class="prize-table">
+    <strong>賞金（馬券）</strong><br>
+    <span>1位：3,000円</span>
+    <span>2位：2,500円</span>
+    <span>3位：2,000円</span>
+    <span>4位：1,500円</span>
+    <span>5位：1,000円</span>
+  </div>
+
+  <div class="notice">
+    ※ 騎手名は実在の騎手ですが、騎乗予定・前走成績・重馬場適性・騎手の特徴・パドックの気配などの情報はゲーム用の架空の設定です。実際の騎乗情報や成績は JRA 公式サイト等でご確認ください。<br>
+    ※ 重馬場適性の記号：◎ 得意　○ 良い　△ やや苦手　✕ 苦手<br>
+    ※ 枠番はレースごとにランダムで決まり、枠番に応じて1枠が最内・5枠が最外のレーンを走ります。勝負服の色は枠の色と同じです（ゲーム上の表示です）。<br>
+    ※ 馬場と脚質：稍重・重馬場では逃げ・先行が有利、差し・追込は伸びにくくなります（前残りの傾向をゲーム上で再現しています）。
+  </div>
+
+  <div class="selected-info" id="selectedInfo">まだ馬が選ばれていません</div>
+  <div class="center">
+    <button class="big" id="goRaceBtn" disabled>🏁 ゲートへ（レース開始）</button>
+  </div>
+</section>
+
+<!-- ============ ② レース画面 ============ -->
+<section id="screen-race" class="screen">
+  <div class="race-top">
+    <div class="race-status" id="raceStatus">📢 ゲートイン中…</div>
+    <div class="clock" id="clock">0.0 秒</div>
+  </div>
+  <div class="cam-buttons">
+    <button class="cam-btn active" data-mode="all">🎥 全頭が映るカメラ</button>
+    <button class="cam-btn" data-mode="leader">🏇 先頭を追う</button>
+    <button class="cam-btn" data-mode="mine">⭐ 自分の馬を追う</button>
+  </div>
+  <canvas id="course" width="960" height="520"></canvas>
+  <div class="live-rank" id="liveRank"></div>
+  <div class="commentary" id="commentary"></div>
+  <div class="race-note">※ 全頭がゴールするまでレースは続きます。ゴールイン時と、ゴール後は優勝馬にカメラが寄ります。</div>
+</section>
+
+<!-- ============ ③ 結果画面 ============ -->
+<section id="screen-result" class="screen">
+  <div class="result-banner" id="resultBanner"></div>
+  <table class="result" id="resultTable">
+    <thead>
+      <tr><th>着順</th><th>枠</th><th>馬番</th><th>馬名</th><th>騎手</th><th>ゴールタイム</th><th>賞金（馬券）</th></tr>
+    </thead>
+    <tbody id="resultBody"></tbody>
+  </table>
+  <div class="center">
+    <button class="sub" id="backBtn">🔁 次のレースへ（出走表に戻る）</button>
+  </div>
+</section>
+
+<script>
+// ================== 設定 ==================
+const COAT = {
+  "鹿毛":   "#6b4226",
+  "栗毛":   "#a8642e",
+  "黒鹿毛": "#3a2519",
+  "芦毛":   "#d8d4cc"
+};
+
+// 枠の色（枠番号・ゼッケン・勝負服に使用）。枠番1が最内レーン、5が最外レーン。
+const FRAMES = [
+  { bg: "#f5f5f5", fg: "#222222" },  // 1枠（白）最内
+  { bg: "#212121", fg: "#ffffff" },  // 2枠（黒）
+  { bg: "#e53935", fg: "#ffffff" },  // 3枠（赤）
+  { bg: "#fdd835", fg: "#222222" },  // 4枠（黄）
+  { bg: "#1e88e5", fg: "#ffffff" }   // 5枠（青）最外
+];
+
+const GOING_EFFECT = { "◎": 0.006, "○": 0.002, "△": -0.003, "✕": -0.007 };
+
+const COND = [
+  { name: "絶好調",   boost: 0.003,  color: "#2e7d32", sweat: 0.10, text: "毛づやが良く、落ち着いて周回しています。" },
+  { name: "好調",     boost: 0.0015, color: "#558b2f", sweat: 0.28, text: "軽快な歩様で、気合いも十分に見えます。" },
+  { name: "普通",     boost: 0,      color: "#757575", sweat: 0.48, text: "いつも通りの落ち着いた様子です。" },
+  { name: "やや不安", boost: -0.002, color: "#e65100", sweat: 0.90, text: "イレこみ気味で、首や胸に汗が目立ちます。" }
+];
+
+const TRAINING_EFFECT = { "A": 0.001, "B": 0, "C": -0.001 };
+
+// 馬場ごとの脚質補正（プラスは有利、マイナスは不利）
+// 重馬場ほど前残り（逃げ・先行有利、差し・追込不利）になります
+const GOING_STYLE_BIAS = {
+  "良":   { "逃げ": 0,     "先行": 0,     "差し": 0,      "追込": 0 },
+  "稍重": { "逃げ": 0.004, "先行": 0.002, "差し": -0.002, "追込": -0.003 },
+  "重":   { "逃げ": 0.012, "先行": 0.007, "差し": -0.008, "追込": -0.010 }
+};
+
+const JOCKEYS = {
+  "横山武史": { tactic: "先行", goodGoing: "良",   trait: "好位置を確保する立ち回り" },
+  "川田将雅": { tactic: "差し", goodGoing: "稍重", trait: "直線での追い比べ" },
+  "武豊":     { tactic: "逃げ", goodGoing: "良",   trait: "道中のペース配分" },
+  "坂井瑠星": { tactic: "差し", goodGoing: "重",   trait: "ゴール前での思い切った追い出し" },
+  "戸崎圭太": { tactic: "先行", goodGoing: "不良", trait: "落ち着いた位置取りでの粘り" }
+};
+
+// 馬番は HORSES の並び（1〜5）。枠番はレースごとにランダムで決まります。
+const HORSES = [
+  {
+    name: "ゴールデンサンダー", age: 4, sex: "牡", coat: "鹿毛",
+    jockey: "横山武史", style: "先行",
+    prevRace: "紅葉S 2着（2番人気）",
+    going: { "良": "◎", "稍重": "○", "重": "△", "不良": "△" },
+    odds: "3.2"
+  },
+  {
+    name: "ブルーマジック", age: 5, sex: "牡", coat: "黒鹿毛",
+    jockey: "川田将雅", style: "差し",
+    prevRace: "秋風S 1着（1番人気）",
+    going: { "良": "○", "稍重": "◎", "重": "◎", "不良": "○" },
+    odds: "4.8"
+  },
+  {
+    name: "レッドキング", age: 6, sex: "牡", coat: "栗毛",
+    jockey: "武豊", style: "逃げ",
+    prevRace: "霜月S 5着（4番人気）",
+    going: { "良": "◎", "稍重": "△", "重": "△", "不良": "✕" },
+    odds: "5.6"
+  },
+  {
+    name: "シルバーウィング", age: 4, sex: "牝", coat: "芦毛",
+    jockey: "坂井瑠星", style: "差し",
+    prevRace: "師走特別 3着（3番人気）",
+    going: { "良": "○", "稍重": "○", "重": "△", "不良": "△" },
+    odds: "7.1"
+  },
+  {
+    name: "ミッドナイトスター", age: 7, sex: "せん", coat: "黒鹿毛",
+    jockey: "戸崎圭太", style: "先行",
+    prevRace: "紅葉S 1着（5番人気）",
+    going: { "良": "○", "稍重": "△", "重": "○", "不良": "◎" },
+    odds: "9.4"
+  }
+];
+
+const GOING_LIST = ["良", "稍重", "重"];
+let RACE_GOING = GOING_LIST[Math.floor(Math.random() * GOING_LIST.length)];
+
+const PRIZES = [3000, 2500, 2000, 1500, 1000];
+const NUM = HORSES.length;
+const RACE_METERS = 2500;
+
+// レース速度（値を小さくするほどレースが長くなります）
+const RACE_SPEED_SCALE = 0.55;
+
+// レース画面の描画設定
+const WORLD_W = 960, WORLD_H = 440;
+const BAKE_TOP = -100;
+const BAKE_H = WORLD_H - BAKE_TOP;
+const BAKE = 2;
+const VIEW_W = 960, VIEW_H = 520;
+const TILT = 0.8;
+const ZOOM_MIN = 0.9, ZOOM_MAX = 2.2;
+const ZOOM_LEADER = 2.0;
+const ZOOM_MINE = 2.2;
+const ZOOM_GATE = 2.3;
+const ZOOM_WINNER = 2.8;
+const GATE_SEC = 3.0;
+const FINISH_SEC = 3.2;
+
+// パドック（横から見た画面）の設定
+const PAD_W = 960, PAD_H = 380;
+const PAD_CX = 480, PAD_CY = 238, PAD_RX = 330, PAD_RY = 62;
+const PAD_ZOOM = 2.2;
+const PAD_BG_OX = 300, PAD_BG_OY = 300, PAD_BG_W = 1560, PAD_BG_H = 780;
+
+// ================== コース形状（左回り・スタジアム型） ==================
+const GEO = { cx: 480, cy: 215, hl: 240, R0: 90, gap: 20 };
+function laneR(lane) { return GEO.R0 + lane * GEO.gap; }   // lane 0 = 最内（1枠）
+function boundaryR(k) { return GEO.R0 + (k - 0.5) * GEO.gap; }
+function perim(r) { return 4 * GEO.hl + 2 * Math.PI * r; }
+const GOAL_U = 2 * GEO.hl - 30;
+function wrap(u, P) { return ((u % P) + P) % P; }
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+function trackPoint(r, u) {
+  const { cx, cy, hl } = GEO;
+  const P = perim(r);
+  u = wrap(u, P);
+  const s1 = 2 * hl, s2 = Math.PI * r, s3 = 2 * hl;
+  if (u < s1) return { x: cx - hl + u, y: cy + r, ang: 0 };
+  u -= s1;
+  if (u < s2) {
+    const a = Math.PI / 2 - u / r;
+    return { x: cx + hl + r * Math.cos(a), y: cy + r * Math.sin(a), ang: Math.atan2(-Math.cos(a), Math.sin(a)) };
+  }
+  u -= s2;
+  if (u < s3) return { x: cx + hl - u, y: cy - r, ang: Math.PI };
+  u -= s3;
+  const a = -Math.PI / 2 - u / r;
+  return { x: cx - hl + r * Math.cos(a), y: cy + r * Math.sin(a), ang: Math.atan2(-Math.cos(a), Math.sin(a)) };
+}
+
+// ゲート位置：全馬が同じ直線上（同じx位置）に横一列で並ぶ
+const GATE_U = wrap(GOAL_U - 160, perim(laneR(0)));
+
+// 各レーンの走行距離：1周分＋直線分（どの馬もゴールラインで終わる）
+function laneLen(lane) { return perim(laneR(lane)) + 160; }
+
+// 馬が走るレーン（枠番 − 1）。1枠が最内、5枠が最外
+function laneOf(i) { return gateNo[i] - 1; }
+
+// ================== 状態 ==================
+let selectedIndex = null;
+let race = null;
+let animId = null;
+let camX = 0, camY = 0, camZoom = 1.5;
+let camMode = "all";
+let dustList = [];
+let padInfo = null;
+let padT = 0;
+let padRunning = false;
+let padLast = null;
+let padStates = [];
+let padDrops = [];
+let padBg = null;
+let padK = 1, padKT = 1;
+let padFx = PAD_W / 2, padFy = PAD_H / 2;
+let padFxT = PAD_W / 2, padFyT = PAD_H / 2;
+let padZoomOn = false;
+let trackCache = null;
+let gateNo = [1, 2, 3, 4, 5]; // gateNo[馬のindex] = 枠番号（1〜5）
+
+// ================== 共通ユーティリティ ==================
+function showScreen(id) {
+  document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+  window.scrollTo(0, 0);
+}
+
+function goingText(going) {
+  return GOING_LIST.map(g => `${g}${going[g]}`).join(" ");
+}
+
+function sweatText(level) {
+  if (level < 0.2) return "ほぼなし";
+  if (level < 0.4) return "少し";
+  if (level < 0.7) return "多め";
+  return "かなり多い（イレこみ気味）";
+}
+
+// 枠番号と枠の色
+function gateOf(i) { return gateNo[i]; }
+function frameOf(i) { return FRAMES[gateNo[i] - 1]; }
+
+// 勝負服の色（枠の色と同じ）
+function silkColor(i) {
+  return frameOf(i).bg;
+}
+
+// 枠番号をシャッフル（Fisher-Yates）
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let k = a.length - 1; k > 0; k--) {
+    const j = Math.floor(Math.random() * (k + 1));
+    [a[k], a[j]] = [a[j], a[k]];
+  }
+  return a;
+}
+
+function shade(hex, amount) {
+  const n = parseInt(hex.slice(1), 16);
+  let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  const f = amount < 0 ? 0 : 255;
+  const p = Math.abs(amount);
+  r = Math.round((f - r) * p + r);
+  g = Math.round((f - g) * p + g);
+  b = Math.round((f - b) * p + b);
+  return `rgb(${r},${g},${b})`;
+}
+
+function roundRect(g, x, y, w, h, r) {
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r);
+  g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r);
+  g.arcTo(x, y, x + w, y, r);
+  g.closePath();
+}
+
+function seededRandom(seed) {
+  let s = seed;
+  return () => {
+    s = (s * 16807) % 2147483647;
+    return s / 2147483647;
+  };
+}
+
+// ================== 出走表・パドック（同じ画面） ==================
+const goingBanner = document.getElementById("goingBanner");
+const horseGridEl = document.getElementById("horseGrid");
+const padDetailEl = document.getElementById("padDetail");
+const goRaceBtn = document.getElementById("goRaceBtn");
+const selectedInfoEl = document.getElementById("selectedInfo");
+const padCanvas = document.getElementById("paddock");
+const padCtx = padCanvas.getContext("2d");
+
+function renderGoing() {
+  goingBanner.innerHTML = `本日の馬場：<strong>${RACE_GOING}</strong>　（馬場が重いほど、重馬場が得意な馬に有利になります。稍重・重では逃げ・先行が有利です）`;
+}
+
+function makePadInfo() {
+  return HORSES.map(() => {
+    const cond = Math.floor(Math.random() * COND.length);
+    const weight = 440 + Math.floor(Math.random() * 91);
+    const diffAbs = 2 + Math.floor(Math.random() * 11);
+    const diff = (Math.random() < 0.5 ? -1 : 1) * diffAbs;
+    const training = ["A", "B", "C"][Math.floor(Math.random() * 3)];
+    const sweat = COND[cond].sweat;
+    const lather = Array.from({ length: 16 }, () => ({
+      x: 8 + Math.random() * 46,
+      y: -84 + Math.random() * 50,
+      r: 1.2 + Math.random() * 2.2
+    }));
+    return { cond, weight, diff, training, sweat, lather };
+  });
+}
+
+// 枠番号のバッジ（枠の色）
+function gateBadge(i) {
+  const f = frameOf(i);
+  return `<span class="gate" style="background:${f.bg};color:${f.fg}">${gateOf(i)}</span>`;
+}
+
+function renderHorseCards() {
+  horseGridEl.innerHTML = "";
+  HORSES.forEach((h, i) => {
+    const j = JOCKEYS[h.jockey];
+    const inf = padInfo[i];
+    const c = COND[inf.cond];
+    const card = document.createElement("div");
+    card.className = "horse-card" + (i === selectedIndex ? " selected" : "");
+    card.innerHTML = `
+      <span class="odds">${h.odds}倍</span>
+      <div class="card-head">
+        ${gateBadge(i)}
+        <span class="card-name">${h.name}</span>
+      </div>
+      枠番：${gateOf(i)}／馬番：${i + 1}<br>
+      年齢：${h.age}歳 ${h.sex}／毛色：${h.coat}<br>
+      脚質：${h.style}<br>
+      前走：${h.prevRace}<br>
+      重馬場適性：${goingText(h.going)}<br>
+      気配：<span class="cond" style="background:${c.color}">${c.name}</span>
+      馬体重：${inf.weight}kg（${inf.diff > 0 ? "+" : ""}${inf.diff}）
+      調教：${inf.training}
+      <div class="card-jockey">
+        <strong>${h.jockey}</strong>（得意戦法：${j.tactic}）<br>
+        ${j.trait}<br>
+        勝負服：<span class="gate" style="background:${silkColor(i)};width:14px;height:14px;line-height:14px;display:inline-block;vertical-align:middle"></span>
+      </div>
+    `;
+    card.addEventListener("click", () => selectHorse(i));
+    horseGridEl.appendChild(card);
+  });
+}
+
+function renderDetail() {
+  if (selectedIndex === null) {
+    padDetailEl.textContent = "馬をクリック（またはパドックの馬をクリック）すると詳細が見られます。";
+    return;
+  }
+  const i = selectedIndex;
+  const h = HORSES[i];
+  const inf = padInfo[i];
+  const c = COND[inf.cond];
+  const j = JOCKEYS[h.jockey];
+  padDetailEl.innerHTML = `
+    <h3>${gateBadge(i)} ${h.name}（枠${gateOf(i)}／馬番${i + 1}）</h3>
+    <div class="detail-grid">
+      <div>
+        <strong>【出走表】</strong><br>
+        年齢・性別：${h.age}歳 ${h.sex}<br>
+        毛色：${h.coat}<br>
+        騎手：<strong>${h.jockey}</strong>（勝負服：枠と同じ色）<br>
+        得意戦法：${j.tactic}／得意馬場：${j.goodGoing}<br>
+        騎手の特徴：${j.trait}<br>
+        脚質：${h.style}<br>
+        前走：${h.prevRace}<br>
+        重馬場適性：${goingText(h.going)}<br>
+        単勝オッズ：${h.odds}倍
+      </div>
+      <div>
+        <strong>【パドック】</strong><br>
+        気配：<span class="cond" style="background:${c.color}">${c.name}</span>
+        <div class="comment">${c.text}</div>
+        発汗：${sweatText(inf.sweat)}<br>
+        馬体重：${inf.weight}kg（前走比 ${inf.diff > 0 ? "+" : ""}${inf.diff}kg）<br>
+        調教評価：${inf.training}
+      </div>
+    </div>
+    <div class="note">※ 気配・調教評価はレースの走りに小さく影響します。</div>
+  `;
+}
+
+function selectHorse(i) {
+  selectedIndex = i;
+  padZoomOn = true;
+  document.querySelectorAll(".horse-card").forEach((c, idx) => {
+    c.classList.toggle("selected", idx === i);
+  });
+  const h = HORSES[i];
+  selectedInfoEl.innerHTML = `選択中：<strong>枠${gateOf(i)}・${i + 1}番 ${h.name}</strong>（${h.age}歳 ${h.sex}／騎手：${h.jockey}）`;
+  goRaceBtn.disabled = false;
+  renderDetail();
+  if (!padRunning) drawPaddock();
+}
+
+document.getElementById("zoomResetBtn").addEventListener("click", () => {
+  padZoomOn = false;
+});
+
+function setupPaddockScreen() {
+  RACE_GOING = GOING_LIST[Math.floor(Math.random() * GOING_LIST.length)];
+  gateNo = shuffle([1, 2, 3, 4, 5]);   // 枠番号をレースごとにランダムに割り当て
+  trackCache = null;
+  padInfo = makePadInfo();
+  padDrops = [];
+  renderGoing();
+  renderHorseCards();
+  renderDetail();
+  if (selectedIndex === null) {
+    selectedInfoEl.textContent = "まだ馬が選ばれていません";
+    goRaceBtn.disabled = true;
+    padZoomOn = false;
+  } else {
+    selectHorse(selectedIndex);
+  }
+  padK = 1; padKT = 1;
+  padFx = PAD_W / 2; padFy = PAD_H / 2;
+  padFxT = PAD_W / 2; padFyT = PAD_H / 2;
+  document.getElementById("padMemo").value = "";
+  padRunning = true;
+  padLast = null;
+  requestAnimationFrame(padLoop);
+}
+
+// ---------- 背景（空・スタンド・観客・柵・芝・周回路）を一度だけ描く ----------
+function drawSpectator(g, x, y, shirt, skin, dark) {
+  g.fillStyle = shirt;
+  g.beginPath();
+  g.ellipse(x, y + 6, 3.8, 3.2, 0, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = skin;
+  g.beginPath();
+  g.arc(x, y, 2.2, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = dark ? "#1a1208" : "#4a3020";
+  g.beginPath();
+  g.arc(x, y - 0.5, 2.3, Math.PI, 0);
+  g.fill();
+}
+
+function buildPadBg() {
+  const c = document.createElement("canvas");
+  c.width = PAD_BG_W;
+  c.height = PAD_BG_H;
+  const g = c.getContext("2d");
+  g.setTransform(1, 0, 0, 1, PAD_BG_OX, PAD_BG_OY);
+  const rnd = seededRandom(20241223);
+
+  // 空
+  const sky = g.createLinearGradient(0, -300, 0, 153);
+  sky.addColorStop(0, "#6aa6d6");
+  sky.addColorStop(0.7, "#bfe0f2");
+  sky.addColorStop(1, "#e8f5fb");
+  g.fillStyle = sky;
+  g.fillRect(-300, -300, 1560, 453);
+
+  // 雲
+  [[-160, -150, 110], [120, -205, 140], [420, -130, 90], [700, -215, 160], [930, -150, 110]].forEach(([x, y, w]) => {
+    g.fillStyle = "rgba(255,255,255,0.7)";
+    g.beginPath(); g.ellipse(x, y, w * 0.5, w * 0.16, 0, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.ellipse(x + w * 0.25, y - w * 0.08, w * 0.35, w * 0.2, 0, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.ellipse(x - w * 0.2, y - w * 0.04, w * 0.3, w * 0.15, 0, 0, Math.PI * 2); g.fill();
+  });
+
+  // 奥の木々
+  [[30, 26], [120, 20], [830, 22], [930, 28], [-150, 24], [1200, 26]].forEach(([x, r]) => {
+    g.fillStyle = "#2f5d2a";
+    g.beginPath(); g.arc(x, 36, r, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#5b8f3f";
+    g.beginPath(); g.arc(x - r * 0.25, 30, r * 0.6, 0, Math.PI * 2); g.fill();
+  });
+
+  // スタンド
+  g.fillStyle = "#3b4149";
+  g.fillRect(-300, 60, 1560, 92);
+  for (let row = 0; row < 6; row++) {
+    const y = 70 + row * 13;
+    g.fillStyle = row % 2 ? "#4b525c" : "#58616b";
+    g.fillRect(-300, y, 1560, 12);
+  }
+
+  // 観客
+  const shirts = ["#e53935", "#1e88e5", "#ffeb3b", "#f5f5f5", "#8e24aa", "#43a047", "#ff9800", "#607d8b", "#212121", "#c2185b", "#00897b"];
+  const skins = ["#f1c7a0", "#e0b48a", "#c99268", "#a8714b", "#f5d5b5"];
+  for (let row = 0; row < 6; row++) {
+    const y = 74 + row * 13;
+    for (let x = -300; x < 1260; x += 6 + rnd() * 5) {
+      if (rnd() < 0.12) continue;
+      drawSpectator(
+        g,
+        x + rnd() * 2,
+        y + rnd() * 1.5,
+        shirts[Math.floor(rnd() * shirts.length)],
+        skins[Math.floor(rnd() * skins.length)],
+        rnd() < 0.5
+      );
+    }
+  }
+
+  // 屋根
+  g.fillStyle = "#d8d8d8";
+  g.fillRect(-300, 52, 1560, 8);
+  g.fillStyle = "#8e8e8e";
+  g.fillRect(-300, 60, 1560, 2);
+
+  // 柵
+  g.fillStyle = "#f2f2f2";
+  g.fillRect(-300, 150, 1560, 3);
+  for (let x = -300; x < 1260; x += 40) {
+    g.fillRect(x, 150, 2, 16);
+  }
+
+  // 芝
+  const grass = g.createLinearGradient(0, 153, 0, 480);
+  grass.addColorStop(0, "#3c7a2e");
+  grass.addColorStop(1, "#5aa344");
+  g.fillStyle = grass;
+  g.fillRect(-300, 153, 1560, 327);
+  for (let x = -300; x < 1260; x += 60) {
+    g.fillStyle = "rgba(255,255,255,0.035)";
+    g.fillRect(x, 153, 30, 327);
+  }
+
+  // 周回路（土）
+  g.fillStyle = "rgba(120,92,62,0.9)";
+  g.beginPath();
+  g.ellipse(PAD_CX, PAD_CY, PAD_RX + 24, PAD_RY + 20, 0, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = "rgba(165,132,92,0.95)";
+  g.beginPath();
+  g.ellipse(PAD_CX, PAD_CY, PAD_RX, PAD_RY + 6, 0, 0, Math.PI * 2);
+  g.fill();
+  for (let k = 0; k < 900; k++) {
+    const dx = (rnd() * 2 - 1) * PAD_RX;
+    const dy = (rnd() * 2 - 1) * (PAD_RY + 6);
+    if ((dx * dx) / (PAD_RX * PAD_RX) + (dy * dy) / ((PAD_RY + 6) * (PAD_RY + 6)) > 1) continue;
+    g.fillStyle = rnd() < 0.5 ? "rgba(90,60,35,0.25)" : "rgba(220,190,150,0.25)";
+    g.fillRect(PAD_CX + dx, PAD_CY + dy, 1 + rnd() * 2, 1 + rnd());
+  }
+
+  return c;
+}
+
+// ---------- 馬の位置（横から見た楕円周回） ----------
+function computePadStates() {
+  return HORSES.map((_, i) => {
+    const a = padT * 0.22 + i * (2 * Math.PI / NUM);
+    const sn = Math.sin(a), cs = Math.cos(a);
+    const x = PAD_CX + PAD_RX * cs;
+    const y = PAD_CY + PAD_RY * sn;
+    const depth = (sn + 1) / 2;
+    const s = 0.78 + 0.5 * depth;
+    const dir = -sn >= 0 ? 1 : -1;
+    return { x, y, s, dir };
+  });
+}
+
+// ---------- 馬（横から・筋肉・毛並み・汗・勝負服） ----------
+function drawPadHorse(p, i, cyc, amp, isMine) {
+  const h = HORSES[i];
+  const inf = padInfo[i];
+  const frame = frameOf(i);
+  const silk = silkColor(i);
+  const coat = COAT[h.coat] || "#6b4226";
+  const dark = shade(coat, -0.4);
+  const mid = coat;
+  const light = shade(coat, 0.25);
+  const sweat = inf.sweat;
+  const bob = Math.sin(cyc * 2) * amp * 0.6;
+  const breath = 1 + Math.sin(cyc * 0.5) * amp * 0.012;
+
+  if (isMine) {
+    padCtx.strokeStyle = "rgba(255,235,59,0.95)";
+    padCtx.lineWidth = 2 / padK;
+    padCtx.beginPath();
+    padCtx.ellipse(p.x, p.y - 30 * p.s, 46 * p.s, 36 * p.s, 0, 0, Math.PI * 2);
+    padCtx.stroke();
+  }
+
+  padCtx.save();
+  padCtx.translate(p.x, p.y);
+  padCtx.scale(p.dir * p.s, p.s);
+  padCtx.lineCap = "round";
+  padCtx.lineJoin = "round";
+
+  // 奥側の脚
+  const legs = [
+    { x: -26, off: 0,   far: true  },
+    { x: 22,  off: 1.5, far: true  },
+    { x: -17, off: 3.1, far: false },
+    { x: 27,  off: 4.6, far: false }
+  ];
+  legs.forEach(L => {
+    const ph = cyc + L.off;
+    const sw = Math.sin(ph) * amp * 7;
+    const lift = Math.max(0, -Math.cos(ph)) * amp * 4;
+    const kx = L.x + sw * 0.45, ky = -22 - lift;
+    const hx = L.x + sw, hy = -2 - lift * 0.6;
+    padCtx.strokeStyle = L.far ? shade(coat, -0.3) : mid;
+    padCtx.lineWidth = 5.4;
+    padCtx.beginPath(); padCtx.moveTo(L.x, -40 + bob); padCtx.lineTo(kx, ky); padCtx.stroke();
+    padCtx.strokeStyle = L.far ? "#2a1d14" : dark;
+    padCtx.lineWidth = 3.2;
+    padCtx.beginPath(); padCtx.moveTo(kx, ky); padCtx.lineTo(hx, hy); padCtx.stroke();
+    padCtx.fillStyle = "#1f160f";
+    padCtx.beginPath(); padCtx.ellipse(hx, hy, 3.4, 2.2, 0, 0, Math.PI * 2); padCtx.fill();
+  });
+
+  // 尾
+  const tw = Math.sin(cyc * 0.5) * amp * 2.5;
+  for (let k = 0; k < 3; k++) {
+    padCtx.strokeStyle = shade(coat, -0.35);
+    padCtx.lineWidth = 2.2;
+    padCtx.beginPath();
+    padCtx.moveTo(-44, -54 + bob);
+    padCtx.quadraticCurveTo(-62, -48 + tw + k * 2, -66, -26 + tw * 1.6 + k * 4);
+    padCtx.stroke();
+  }
+
+  // 胴体
+  const bodyG = padCtx.createLinearGradient(0, -66 + bob, 0, -30 + bob);
+  bodyG.addColorStop(0, light);
+  bodyG.addColorStop(0.5, mid);
+  bodyG.addColorStop(1, dark);
+  padCtx.fillStyle = bodyG;
+  padCtx.beginPath();
+  padCtx.ellipse(0, -46 + bob, 36 * breath, 17, 0, 0, Math.PI * 2);
+  padCtx.fill();
+
+  // 後躯・肩の筋肉
+  padCtx.fillStyle = mid;
+  padCtx.beginPath(); padCtx.ellipse(-22, -50 + bob, 17, 19, 0, 0, Math.PI * 2); padCtx.fill();
+  padCtx.beginPath(); padCtx.ellipse(24, -52 + bob, 16, 18, 0, 0, Math.PI * 2); padCtx.fill();
+  padCtx.fillStyle = "rgba(255,255,255,0.12)";
+  padCtx.beginPath(); padCtx.ellipse(-24, -60 + bob, 9, 6, 0, 0, Math.PI * 2); padCtx.fill();
+  padCtx.beginPath(); padCtx.ellipse(20, -62 + bob, 8, 5, 0, 0, Math.PI * 2); padCtx.fill();
+  padCtx.strokeStyle = "rgba(0,0,0,0.25)";
+  padCtx.lineWidth = 1;
+  padCtx.beginPath(); padCtx.arc(30, -52 + bob, 9, -1.2, 0.6); padCtx.stroke();
+
+  // 腹の影
+  padCtx.fillStyle = "rgba(0,0,0,0.22)";
+  padCtx.beginPath(); padCtx.ellipse(0, -34 + bob, 30, 5, 0, 0, Math.PI * 2); padCtx.fill();
+
+  // 首
+  const neckG = padCtx.createLinearGradient(0, -104 + bob, 0, -40 + bob);
+  neckG.addColorStop(0, light);
+  neckG.addColorStop(0.5, mid);
+  neckG.addColorStop(1, dark);
+  padCtx.fillStyle = neckG;
+  padCtx.beginPath();
+  padCtx.moveTo(14, -64 + bob);
+  padCtx.bezierCurveTo(28, -82 + bob, 40, -96 + bob, 52, -102 + bob);
+  padCtx.lineTo(61, -94 + bob);
+  padCtx.bezierCurveTo(52, -80 + bob, 38, -58 + bob, 24, -42 + bob);
+  padCtx.closePath();
+  padCtx.fill();
+
+  // たてがみ
+  for (let m = 0; m < 10; m++) {
+    const mx = 24 + m * 3.2;
+    const my = -66 + bob - m * 3.7;
+    const wave = Math.sin(cyc * 1.4 + m * 0.7) * amp * 1.2;
+    padCtx.strokeStyle = m % 2 ? "#2a1b10" : "#3d2818";
+    padCtx.lineWidth = 2.2;
+    padCtx.beginPath();
+    padCtx.moveTo(mx, my);
+    padCtx.lineTo(mx - 4 + wave, my - 6);
+    padCtx.stroke();
+  }
+
+  // 頭
+  padCtx.fillStyle = mid;
+  padCtx.beginPath();
+  padCtx.ellipse(62, -97 + bob, 12, 8, 0.7, 0, Math.PI * 2);
+  padCtx.fill();
+  padCtx.fillStyle = "rgba(255,255,255,0.12)";
+  padCtx.beginPath();
+  padCtx.ellipse(58, -101 + bob, 6, 3, 0.7, 0, Math.PI * 2);
+  padCtx.fill();
+  padCtx.fillStyle = "#4a3424";
+  padCtx.beginPath();
+  padCtx.ellipse(71, -89 + bob, 5.5, 4.2, 0.7, 0, Math.PI * 2);
+  padCtx.fill();
+  padCtx.fillStyle = "#1a120c";
+  padCtx.beginPath();
+  padCtx.ellipse(74, -90 + bob, 1.3, 0.9, 0.7, 0, Math.PI * 2);
+  padCtx.fill();
+  // 目
+  padCtx.fillStyle = "#f2f2f2";
+  padCtx.beginPath(); padCtx.arc(60, -101 + bob, 2.5, 0, Math.PI * 2); padCtx.fill();
+  padCtx.fillStyle = "#111";
+  padCtx.beginPath(); padCtx.arc(60.4, -101 + bob, 1.6, 0, Math.PI * 2); padCtx.fill();
+  padCtx.fillStyle = "#fff";
+  padCtx.beginPath(); padCtx.arc(60.9, -101.6 + bob, 0.5, 0, Math.PI * 2); padCtx.fill();
+  // 耳
+  const earTwitch = Math.sin(cyc * 0.9 + i) * amp * 1.2;
+  padCtx.fillStyle = mid;
+  padCtx.beginPath();
+  padCtx.moveTo(54, -106 + bob);
+  padCtx.lineTo(56 + earTwitch, -119 + bob);
+  padCtx.lineTo(61, -106 + bob);
+  padCtx.closePath();
+  padCtx.fill();
+  padCtx.fillStyle = dark;
+  padCtx.beginPath();
+  padCtx.moveTo(56, -108 + bob);
+  padCtx.lineTo(56.6 + earTwitch, -115 + bob);
+  padCtx.lineTo(59, -108 + bob);
+  padCtx.closePath();
+  padCtx.fill();
+
+  // 引き綱
+  padCtx.strokeStyle = "#5a4130";
+  padCtx.lineWidth = 1.1;
+  padCtx.beginPath();
+  padCtx.moveTo(60, -94 + bob);
+  padCtx.quadraticCurveTo(72, -78 + bob, 84, -62);
+  padCtx.stroke();
+
+  // 汗（濡れた部分・ツヤ・泡）
+  if (sweat > 0.05) {
+    padCtx.fillStyle = `rgba(40,26,16,${(0.16 + 0.18 * sweat).toFixed(3)})`;
+    padCtx.beginPath(); padCtx.ellipse(36, -80 + bob, 16, 13, 0.4, 0, Math.PI * 2); padCtx.fill();
+    padCtx.beginPath(); padCtx.ellipse(22, -54 + bob, 16, 11, 0, 0, Math.PI * 2); padCtx.fill();
+    padCtx.beginPath(); padCtx.ellipse(-2, -44 + bob, 18, 9, 0, 0, Math.PI * 2); padCtx.fill();
+    padCtx.beginPath(); padCtx.ellipse(-30, -50 + bob, 8, 7, 0, 0, Math.PI * 2); padCtx.fill();
+    padCtx.fillStyle = `rgba(255,255,255,${(0.10 + 0.22 * sweat).toFixed(3)})`;
+    padCtx.beginPath(); padCtx.ellipse(30, -72 + bob, 8, 3, -0.5, 0, Math.PI * 2); padCtx.fill();
+    padCtx.beginPath(); padCtx.ellipse(12, -56 + bob, 6, 2.5, 0, 0, Math.PI * 2); padCtx.fill();
+    padCtx.beginPath(); padCtx.ellipse(-8, -48 + bob, 7, 2.2, 0, 0, Math.PI * 2); padCtx.fill();
+    inf.lather.forEach(sp => {
+      padCtx.fillStyle = `rgba(245,245,240,${(0.12 + 0.35 * sweat).toFixed(3)})`;
+      padCtx.beginPath();
+      padCtx.ellipse(sp.x, sp.y + bob, sp.r, sp.r * 0.6, 0, 0, Math.PI * 2);
+      padCtx.fill();
+    });
+  }
+
+  // 鞍とゼッケン（枠の色・馬番）
+  padCtx.fillStyle = "#2a1a10";
+  padCtx.beginPath(); padCtx.ellipse(2, -64 + bob, 13, 4.2, 0, 0, Math.PI * 2); padCtx.fill();
+  padCtx.fillStyle = frame.bg;
+  padCtx.fillRect(-14, -62 + bob, 30, 20);
+  padCtx.strokeStyle = "#333";
+  padCtx.lineWidth = 0.6;
+  padCtx.strokeRect(-14, -62 + bob, 30, 20);
+
+  // 騎手（ズボン・ブーツ）
+  padCtx.fillStyle = "#1e1e1e";
+  padCtx.beginPath(); padCtx.ellipse(-5, -54 + bob, 5, 6, 0.2, 0, Math.PI * 2); padCtx.fill();
+
+  // 騎手の勝負服（枠と同じ色・縁取り付き）
+  padCtx.fillStyle = silk;
+  padCtx.strokeStyle = "rgba(0,0,0,0.45)";
+  padCtx.lineWidth = 0.6;
+  padCtx.beginPath(); padCtx.ellipse(2, -74 + bob, 8, 11, 0.25, 0, Math.PI * 2); padCtx.fill(); padCtx.stroke();
+  padCtx.strokeStyle = silk;
+  padCtx.lineWidth = 3.4;
+  padCtx.beginPath(); padCtx.moveTo(8, -72 + bob); padCtx.lineTo(30, -63 + bob); padCtx.stroke();
+  padCtx.strokeStyle = "rgba(0,0,0,0.35)";
+  padCtx.lineWidth = 0.5;
+  padCtx.beginPath(); padCtx.moveTo(8, -72 + bob); padCtx.lineTo(30, -63 + bob); padCtx.stroke();
+  padCtx.fillStyle = "#e8c09a";
+  padCtx.beginPath(); padCtx.arc(31, -63 + bob, 1.6, 0, Math.PI * 2); padCtx.fill();
+
+  // ヘルメット（黒）
+  padCtx.fillStyle = "#111";
+  padCtx.beginPath(); padCtx.arc(7, -90 + bob, 5.2, 0, Math.PI * 2); padCtx.fill();
+  padCtx.fillStyle = "rgba(255,255,255,0.35)";
+  padCtx.beginPath(); padCtx.arc(5.4, -92 + bob, 1.4, 0, Math.PI * 2); padCtx.fill();
+
+  // ゼッケンの馬番（左右反転を補正）
+  padCtx.save();
+  padCtx.translate(-7, -52 + bob);
+  padCtx.scale(p.dir < 0 ? -1 : 1, 1);
+  padCtx.fillStyle = frame.fg;
+  padCtx.font = "bold 11px sans-serif";
+  padCtx.textAlign = "center";
+  padCtx.textBaseline = "middle";
+  padCtx.fillText(String(i + 1), 0, 0.5);
+  padCtx.restore();
+
+  padCtx.restore();
+}
+
+// ---------- 厩務員（馬の横を歩く人） ----------
+function drawPadGroom(p, i, cyc, amp) {
+  const jacketColors = ["#2d3e50", "#3b5b3a", "#5a3b2e", "#2f2f2f", "#4a2c5e"];
+  const skinColors = ["#e8c09a", "#c99268", "#a8714b", "#f1c7a0", "#8d5b3c"];
+  const jacket = jacketColors[i % jacketColors.length];
+  const skin = skinColors[(i * 2) % skinColors.length];
+  const trousers = "#2a2a2e";
+
+  padCtx.save();
+  padCtx.translate(p.x, p.y);
+  padCtx.scale(p.dir * p.s, p.s);
+  padCtx.lineCap = "round";
+  const gx = 86;
+
+  // 脚
+  const sw = Math.sin(cyc * 1.1 + i) * amp * 6;
+  padCtx.strokeStyle = trousers;
+  padCtx.lineWidth = 4.2;
+  padCtx.beginPath(); padCtx.moveTo(gx - 3, -40); padCtx.lineTo(gx - 3 + sw, -3); padCtx.stroke();
+  padCtx.beginPath(); padCtx.moveTo(gx + 3, -40); padCtx.lineTo(gx + 3 - sw, -3); padCtx.stroke();
+  padCtx.fillStyle = "#1a1a1a";
+  padCtx.beginPath(); padCtx.ellipse(gx - 3 + sw + 2, -2, 4, 2.2, 0, 0, Math.PI * 2); padCtx.fill();
+  padCtx.beginPath(); padCtx.ellipse(gx + 3 - sw + 2, -2, 4, 2.2, 0, 0, Math.PI * 2); padCtx.fill();
+
+  // 胴（ジャケット）
+  padCtx.fillStyle = jacket;
+  padCtx.beginPath();
+  padCtx.moveTo(gx - 9, -88);
+  padCtx.lineTo(gx + 9, -88);
+  padCtx.lineTo(gx + 11, -42);
+  padCtx.lineTo(gx - 11, -42);
+  padCtx.closePath();
+  padCtx.fill();
+  padCtx.fillStyle = "rgba(0,0,0,0.25)";
+  padCtx.fillRect(gx - 11, -48, 22, 2);
+
+  // 手綱を持つ腕
+  padCtx.strokeStyle = jacket;
+  padCtx.lineWidth = 4;
+  padCtx.beginPath();
+  padCtx.moveTo(gx - 6, -84);
+  padCtx.lineTo(gx - 10, -66);
+  padCtx.lineTo(gx - 16, -62);
+  padCtx.stroke();
+  // 反対の腕
+  padCtx.beginPath();
+  padCtx.moveTo(gx + 6, -84);
+  padCtx.lineTo(gx + 10 - sw * 0.4, -62);
+  padCtx.stroke();
+  padCtx.fillStyle = skin;
+  padCtx.beginPath(); padCtx.arc(gx - 16, -62, 2.2, 0, Math.PI * 2); padCtx.fill();
+  padCtx.beginPath(); padCtx.arc(gx + 10 - sw * 0.4, -61, 2.2, 0, Math.PI * 2); padCtx.fill();
+
+  // 頭・帽子
+  padCtx.fillStyle = skin;
+  padCtx.beginPath(); padCtx.ellipse(gx, -96, 6, 7, 0, 0, Math.PI * 2); padCtx.fill();
+  padCtx.fillStyle = "#1f1f1f";
+  padCtx.beginPath(); padCtx.ellipse(gx, -101, 7, 4, 0, Math.PI, 0); padCtx.fill();
+  padCtx.fillRect(gx - 7, -101, 14, 2);
+  padCtx.fillStyle = "#222";
+  padCtx.beginPath(); padCtx.arc(gx + 2, -95, 0.8, 0, Math.PI * 2); padCtx.fill();
+
+  // 引き綱
+  padCtx.strokeStyle = "#5a4130";
+  padCtx.lineWidth = 0.9;
+  padCtx.beginPath();
+  padCtx.moveTo(gx - 16, -62);
+  padCtx.quadraticCurveTo(gx - 10, -74, 84, -66);
+  padCtx.stroke();
+
+  padCtx.restore();
+}
+
+// ---------- 汗のしずく（ワールド座標） ----------
+function updatePadDrops(dt) {
+  padStates.forEach((p, i) => {
+    const sweat = padInfo[i].sweat;
+    const rate = sweat * 3.2;
+    if (Math.random() < dt * rate) {
+      const localX = Math.random() < 0.6 ? 34 + Math.random() * 6 : 20 + Math.random() * 6;
+      const localY = Math.random() < 0.6 ? -80 + Math.random() * 6 : -52 + Math.random() * 4;
+      padDrops.push({
+        x: p.x + p.dir * p.s * localX,
+        y: p.y + p.s * localY,
+        vy: 10 + Math.random() * 20,
+        life: 0,
+        max: 0.6 + Math.random() * 0.5,
+        r: 0.9 + Math.random() * 0.9
+      });
+    }
+  });
+  padDrops.forEach(d => {
+    d.life += dt;
+    d.vy += 260 * dt;
+    d.y += d.vy * dt;
+  });
+  padDrops = padDrops.filter(d => d.life < d.max).slice(-220);
+}
+
+function drawPadDrops() {
+  padDrops.forEach(d => {
+    const a = 1 - d.life / d.max;
+    padCtx.fillStyle = `rgba(255,255,255,${(0.75 * a).toFixed(3)})`;
+    padCtx.beginPath();
+    padCtx.ellipse(d.x, d.y, d.r * 0.7, d.r, 0, 0, Math.PI * 2);
+    padCtx.fill();
+  });
+}
+
+// ---------- パドック全体の描画 ----------
+function drawPaddock() {
+  if (!padBg) padBg = buildPadBg();
+  const W = PAD_W, H = PAD_H;
+  const k = padK;
+
+  padCtx.setTransform(1, 0, 0, 1, 0, 0);
+  padCtx.fillStyle = "#3f7d30";
+  padCtx.fillRect(0, 0, W, H);
+
+  padCtx.setTransform(k, 0, 0, k, W / 2 - padFx * k, H / 2 - padFy * k);
+  padCtx.drawImage(padBg, -PAD_BG_OX, -PAD_BG_OY, PAD_BG_W, PAD_BG_H);
+
+  padStates = computePadStates();
+  const order = HORSES.map((_, i) => i).sort((a, b) => padStates[a].y - padStates[b].y);
+
+  // 影
+  order.forEach(i => {
+    const p = padStates[i];
+    padCtx.fillStyle = "rgba(0,0,0,0.28)";
+    padCtx.beginPath();
+    padCtx.ellipse(p.x, p.y + 1, 36 * p.s, 5 * p.s, 0, 0, Math.PI * 2);
+    padCtx.fill();
+    padCtx.beginPath();
+    padCtx.ellipse(p.x + p.dir * 84 * p.s, p.y + 1, 10 * p.s, 3 * p.s, 0, 0, Math.PI * 2);
+    padCtx.fill();
+  });
+
+  // 馬と厩務員（奥から手前）
+  order.forEach(i => {
+    const p = padStates[i];
+    drawPadHorse(p, i, padT * 5 + i, 0.7, i === selectedIndex);
+    drawPadGroom(p, i, padT * 5 + i, 0.7);
+  });
+
+  drawPadDrops();
+
+  // ラベル（画面座標）
+  padCtx.setTransform(1, 0, 0, 1, 0, 0);
+  padCtx.fillStyle = "rgba(0,0,0,0.55)";
+  roundRect(padCtx, 16, 14, 170, 26, 6);
+  padCtx.fill();
+  padCtx.fillStyle = "#fff";
+  padCtx.font = "bold 14px sans-serif";
+  padCtx.textAlign = "left";
+  padCtx.fillText(padZoomOn && selectedIndex !== null ? "ズーム中（横から）" : "パドック周回中（横から）", 26, 32);
+}
+
+function padLoop(now) {
+  if (!padRunning) return;
+  if (!document.getElementById("screen-paddock").classList.contains("active")) {
+    padRunning = false;
+    return;
+  }
+  if (padLast === null) padLast = now;
+  const dt = Math.min((now - padLast) / 1000, 0.05);
+  padLast = now;
+  padT += dt;
+
+  if (padZoomOn && selectedIndex !== null && padStates[selectedIndex]) {
+    const st = padStates[selectedIndex];
+    padKT = PAD_ZOOM;
+    padFxT = st.x;
+    padFyT = st.y - 30 * st.s;
+  } else {
+    padKT = 1;
+    padFxT = PAD_W / 2;
+    padFyT = PAD_H / 2;
+  }
+
+  const k = 1 - Math.exp(-dt * 5);
+  padK += (padKT - padK) * k;
+  padFx += (padFxT - padFx) * k;
+  padFy += (padFyT - padFy) * k;
+
+  padStates = computePadStates();
+  updatePadDrops(dt);
+  drawPaddock();
+  requestAnimationFrame(padLoop);
+}
+
+// パドックの馬クリック（ズーム状態を考慮）
+padCanvas.addEventListener("click", e => {
+  const rect = padCanvas.getBoundingClientRect();
+  const sx = (e.clientX - rect.left) * (padCanvas.width / rect.width);
+  const sy = (e.clientY - rect.top) * (padCanvas.height / rect.height);
+  const wx = padFx + (sx - PAD_W / 2) / padK;
+  const wy = padFy + (sy - PAD_H / 2) / padK;
+
+  let best = -1, bestD = Infinity;
+  padStates.forEach((st, i) => {
+    const cx = st.x, cy = st.y - 30 * st.s;
+    const d = Math.hypot((cx - wx) / st.s, (cy - wy) / st.s);
+    if (d < 48 && d < bestD) { bestD = d; best = i; }
+  });
+  if (best >= 0) selectHorse(best);
+});
+
+goRaceBtn.addEventListener("click", () => {
+  if (selectedIndex === null) return;
+  padRunning = false;
+  startRaceScreen();
+});
+
+// ================== カメラ切り替えボタン ==================
+document.querySelectorAll(".cam-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    camMode = btn.dataset.mode;
+    document.querySelectorAll(".cam-btn").forEach(b => b.classList.toggle("active", b === btn));
+    if (race) updateCamera(0.5);
+    draw();
+  });
+});
+
+// ================== レース ==================
+const canvas = document.getElementById("course");
+const mainCtx = canvas.getContext("2d");
+let ctx = mainCtx;
+const commentaryEl = document.getElementById("commentary");
+const clockEl = document.getElementById("clock");
+const raceStatusEl = document.getElementById("raceStatus");
+const liveRankEl = document.getElementById("liveRank");
+
+// 脚質と馬場による速度補正
+// 差し・追込は後半に伸びる設定、逃げは前半に速い設定。
+// 馬場の補正（GOING_STYLE_BIAS）を加えて、重馬場では前残りになりやすくします。
+function styleFactor(style, prog) {
+  let f;
+  if (style === "逃げ") f = prog < 0.4 ? 1.03 : 0.98;
+  else if (style === "先行") f = 1.0;
+  else f = prog < 0.6 ? 0.97 : 1.04;
+
+  const bias = (GOING_STYLE_BIAS[RACE_GOING] && GOING_STYLE_BIAS[RACE_GOING][style]) || 0;
+  return f * (1 + bias);
+}
+
+function jockeyFactor(i) {
+  const j = JOCKEYS[HORSES[i].jockey];
+  return j.tactic === HORSES[i].style ? 1.01 : 1.0;
+}
+
+// 各馬の現在位置（枠のレーン上を、ゲートから走行距離に応じて進む）
+function horseWorldPositions() {
+  return HORSES.map((_, i) => {
+    const prog = race ? race.horses[i].prog : 0;
+    const lane = laneOf(i);
+    return trackPoint(laneR(lane), GATE_U + prog * laneLen(lane));
+  });
+}
+
+function computeCameraTarget() {
+  const pts = horseWorldPositions();
+
+  if (race && race.phase === "gate") {
+    const cx = pts.reduce((s, p) => s + p.x, 0) / pts.length;
+    const cy = pts.reduce((s, p) => s + p.y, 0) / pts.length;
+    return { x: cx, y: cy, zoom: ZOOM_GATE };
+  }
+  if (race && race.phase === "finish") {
+    const w = race.order[0];
+    return { x: pts[w].x, y: pts[w].y, zoom: ZOOM_WINNER };
+  }
+
+  if (camMode === "leader" && race) {
+    const leader = getRanking()[0];
+    return { x: pts[leader].x, y: pts[leader].y, zoom: ZOOM_LEADER };
+  }
+  if (camMode === "mine" && selectedIndex !== null) {
+    return { x: pts[selectedIndex].x, y: pts[selectedIndex].y, zoom: ZOOM_MINE };
+  }
+
+  const xs = pts.map(p => p.x);
+  const ys = pts.map(p => p.y);
+  const minX = Math.min(...xs), maxX = Math.max(...xs);
+  const minY = Math.min(...ys), maxY = Math.max(...ys);
+  const hx = (maxX - minX) / 2 + 70;
+  const hy = (maxY - minY) / 2 + 60;
+  const zoom = clamp(Math.min(VIEW_W / (2 * hx), VIEW_H / (2 * hy * TILT)), ZOOM_MIN, ZOOM_MAX);
+  return { x: (minX + maxX) / 2, y: (minY + maxY) / 2, zoom };
+}
+
+function resetCamera() {
+  const t = computeCameraTarget();
+  camX = t.x;
+  camY = t.y;
+  camZoom = t.zoom;
+}
+
+function updateCamera(dt) {
+  const t = computeCameraTarget();
+  const k = dt > 0 ? 1 - Math.exp(-dt * 2.5) : 1;
+  camX += (t.x - camX) * k;
+  camY += (t.y - camY) * k;
+  camZoom += (t.zoom - camZoom) * k;
+}
+
+// 基礎速度（RACE_SPEED_SCALE でレース時間を調整）
+function baseSpeedFor(i) {
+  const h = HORSES[i];
+  const j = JOCKEYS[h.jockey];
+  const going = GOING_EFFECT[h.going[RACE_GOING]] || 0;
+  const jockeyGoing = j.goodGoing === RACE_GOING ? 0.002 : 0;
+  const pi = padInfo ? padInfo[i] : null;
+  const cond = pi ? COND[pi.cond].boost : 0;
+  const training = pi ? TRAINING_EFFECT[pi.training] : 0;
+  const raw = 0.1 + (Math.random() - 0.5) * 0.02 + going + jockeyGoing + cond + training;
+  return raw * RACE_SPEED_SCALE;
+}
+
+function startRaceScreen() {
+  showScreen("screen-race");
+  commentaryEl.innerHTML = "";
+  liveRankEl.innerHTML = "";
+  dustList = [];
+  trackCache = null;
+
+  race = {
+    phase: "gate",
+    gateT: 0,
+    finishT: 0,
+    t: 0,
+    last: null,
+    horses: HORSES.map((_, i) => ({
+      prog: 0,           // 0〜1（1でゴールライン）
+      base: baseSpeedFor(i),
+      jFactor: jockeyFactor(i),
+      noise: 0,
+      nextNoise: Math.random() * 0.5,
+      phase: Math.random() * Math.PI * 2,
+      finished: false,
+      finishTime: null
+    })),
+    order: [],
+    nextComment: 0.5,
+    nextRank: 0,
+    milestones: [false, false, false, false],
+    done: false
+  };
+
+  raceStatusEl.textContent = "📢 ゲートイン中…";
+  addComment("📢 各馬がゲートに入ります。全馬が横一列で並びました。", true);
+  resetCamera();
+  draw();
+  animId = requestAnimationFrame(loop);
+}
+
+function loop(now) {
+  if (!race) return;
+  if (race.last === null) race.last = now;
+  const dt = Math.min((now - race.last) / 1000, 0.05);
+  race.last = now;
+
+  if (race.phase === "gate") {
+    race.gateT += dt;
+    updateCamera(dt);
+    draw();
+    if (race.gateT >= GATE_SEC) {
+      race.phase = "race";
+      raceStatusEl.textContent = `📢 レース中　馬場：${RACE_GOING}`;
+      addComment(`📢 ゲートが開きました！ 馬場は${RACE_GOING}。一斉にスタートです！`, true);
+      if (RACE_GOING === "重") {
+        addComment("💧 重馬場のため前が止まりにくく、前残りの展開が予想されます。");
+      } else if (RACE_GOING === "稍重") {
+        addComment("💧 稍重の馬場です。やや前に有利な流れになりそうです。");
+      }
+      HORSES.forEach((h, i) => {
+        const j = JOCKEYS[h.jockey];
+        addComment(`枠${gateOf(i)}・${i + 1}番 ${h.name}、${h.jockey}騎手は${j.tactic}の構えです。`);
+      });
+    }
+    animId = requestAnimationFrame(loop);
+    return;
+  }
+
+  if (race.phase === "finish") {
+    race.finishT += dt;
+    updateCamera(dt);
+    draw();
+    if (race.finishT >= FINISH_SEC) {
+      finishRace();
+      return;
+    }
+    animId = requestAnimationFrame(loop);
+    return;
+  }
+
+  race.t += dt;
+
+  // 全馬がゴールラインを通過するまで走らせる（強制ゴールはなし）
+  race.horses.forEach((hs, i) => {
+    if (hs.finished) return;
+
+    if (race.t >= hs.nextNoise) {
+      hs.noise = (Math.random() - 0.5) * 0.04 * RACE_SPEED_SCALE;
+      hs.nextNoise = race.t + 0.5 + Math.random() * 0.5;
+    }
+    const wave = 0.004 * RACE_SPEED_SCALE * Math.sin(race.t * 1.7 + hs.phase);
+    const speed = (hs.base + hs.noise + wave) * styleFactor(HORSES[i].style, hs.prog) * hs.jFactor;
+    hs.prog += Math.max(speed, 0.01) * dt;
+
+    if (hs.prog >= 1) {
+      hs.prog = 1;
+      hs.finished = true;
+      hs.finishTime = race.t;
+      race.order.push(i);
+      addComment(`🏁 枠${gateOf(i)}・${i + 1}番 ${HORSES[i].name}（${HORSES[i].jockey}騎手）、${race.order.length}着でゴールイン！（${race.t.toFixed(2)}秒）`, true);
+    }
+  });
+
+  const ranking = getRanking();
+
+  updateCamera(dt);
+  updateDust(dt);
+
+  if (race.t >= race.nextRank) {
+    race.nextRank = race.t + 0.25;
+    updateLiveRank(ranking);
+  }
+
+  if (race.t >= race.nextComment) {
+    race.nextComment = race.t + 1.5;
+    commentaryTick(ranking);
+  }
+
+  const leaderProg = Math.max(...race.horses.map(h => h.prog));
+  const marks = [
+    { at: 0.2,  text: "🔄 第1コーナーを通過。隊列が落ち着いてきました。" },
+    { at: 0.45, text: "🐎 向こう正面に入りました。各騎手がペースを確認しています。" },
+    { at: 0.7,  text: "🔄 3コーナーから4コーナーへ。馬群が動き出します！" },
+    { at: 0.88, text: "🔥 最後の直線に入りました！ 各騎手がラストスパートをかけます！" }
+  ];
+  marks.forEach((m, k) => {
+    if (!race.milestones[k] && leaderProg > m.at) {
+      race.milestones[k] = true;
+      addComment(m.text);
+    }
+  });
+
+  // ステータス表示
+  const remainM = Math.max(0, Math.round((1 - leaderProg) * RACE_METERS));
+  const remainText = race.order.length === 0
+    ? `先頭まで残り ${remainM.toLocaleString()}m`
+    : `ゴール済み ${race.order.length}/${NUM} 頭（残りの馬が走行中）`;
+  raceStatusEl.textContent = `📢 レース中　馬場：${RACE_GOING}　${remainText}`;
+
+  draw();
+  clockEl.textContent = race.t.toFixed(1) + " 秒";
+
+  // 全頭ゴールしたらレース終了
+  if (race.order.length === NUM) {
+    race.phase = "finish";
+    race.finishT = 0;
+    updateLiveRank(getRanking());
+    const w = race.order[0];
+    addComment(`🏆 写真判定の結果、枠${gateOf(w)}・${w + 1}番 ${HORSES[w].name}が優勝！ 全頭ゴールです。`, true);
+    raceStatusEl.textContent = "🏁 全頭ゴール！";
+  }
+  animId = requestAnimationFrame(loop);
+}
+
+function updateDust(dt) {
+  race.horses.forEach((hs, i) => {
+    if (hs.finished) return;
+    if (Math.random() < dt * 16) {
+      const lane = laneOf(i);
+      const u = GATE_U + hs.prog * laneLen(lane) - 14;
+      const p = trackPoint(laneR(lane), u);
+      const v = 6 + Math.random() * 6;
+      dustList.push({
+        x: p.x + (Math.random() - 0.5) * 3,
+        y: p.y + (Math.random() - 0.5) * 4,
+        vx: -Math.cos(p.ang) * v,
+        vy: -Math.sin(p.ang) * v + (Math.random() - 0.5) * 3,
+        life: 0,
+        max: 0.8 + Math.random() * 0.7,
+        r: 2 + Math.random() * 2
+      });
+    }
+  });
+  dustList.forEach(d => {
+    d.life += dt;
+    d.x += d.vx * dt;
+    d.y += d.vy * dt;
+    d.r += dt * 3;
+  });
+  dustList = dustList.filter(d => d.life < d.max);
+}
+
+function getRanking() {
+  const finished = race.order.slice();
+  const rest = race.horses
+    .map((_, i) => i)
+    .filter(i => !race.horses[i].finished)
+    .sort((a, b) => race.horses[b].prog - race.horses[a].prog);
+  return finished.concat(rest);
+}
+
+function updateLiveRank(ranking) {
+  liveRankEl.innerHTML = "";
+  ranking.forEach((horseIdx, rank) => {
+    const h = HORSES[horseIdx];
+    const f = frameOf(horseIdx);
+    const item = document.createElement("div");
+    const done = race.horses[horseIdx].finished;
+    item.className = "live-item" + (horseIdx === selectedIndex ? " mine" : "") + (done ? " done" : "");
+    item.innerHTML = `
+      <span class="badge" style="background:${f.bg};color:${f.fg}">${rank + 1}</span>
+      <span>枠${gateOf(horseIdx)}・${horseIdx + 1}番 ${h.name}（${h.jockey}）${done ? " ゴール" : ""}</span>
+    `;
+    liveRankEl.appendChild(item);
+  });
+}
+
+function commentaryTick(ranking) {
+  const leader = ranking[0];
+  const last = ranking[ranking.length - 1];
+  const mine = selectedIndex;
+  const LH = HORSES[leader], LJ = JOCKEYS[LH.jockey];
+  const LastH = HORSES[last];
+  const MH = HORSES[mine], MJ = JOCKEYS[MH.jockey];
+
+  const templates = [
+    `先頭は${LH.name}！ ${LH.jockey}騎手が${LJ.trait}を生かしてリードを保っています。`,
+    `${LH.name}が先頭を進みます。${LH.jockey}騎手のペース配分が光ります。`,
+    `後方は${LastH.name}（${LastH.jockey}騎手）。追い上げのタイミングを探っています。`,
+    `枠${gateOf(mine)}・${mine + 1}番 ${MH.name}、${MH.jockey}騎手は${MJ.trait}で勝負の機会をうかがいます。`,
+    `集団はまだ混戦模様です。各騎手の駆け引きが続きます。`
+  ];
+  addComment(templates[Math.floor(Math.random() * templates.length)]);
+}
+
+function addComment(text, important = false) {
+  const div = document.createElement("div");
+  div.className = "line" + (important ? " latest" : "");
+  const t = race && race.phase !== "gate" ? race.t.toFixed(1) : "0.0";
+  div.textContent = `[${t}s] ${text}`;
+  commentaryEl.querySelectorAll(".line.latest").forEach(el => {
+    if (el !== div) el.classList.remove("latest");
+  });
+  commentaryEl.appendChild(div);
+  commentaryEl.scrollTop = commentaryEl.scrollHeight;
+}
+
+// ---------- コース背景（キャッシュ） ----------
+function buildStadium(g, r) {
+  const P = perim(r);
+  g.beginPath();
+  for (let u = 0; u <= P; u += 3) {
+    const p = trackPoint(r, u);
+    if (u === 0) g.moveTo(p.x, p.y);
+    else g.lineTo(p.x, p.y);
+  }
+  g.closePath();
+}
+
+function drawStands(g) {
+  g.fillStyle = "#3a3f45";
+  g.fillRect(170, -94, 620, 60);
+
+  const palette = ["#e53935", "#1e88e5", "#ffeb3b", "#ffffff", "#8e24aa", "#43a047", "#ff9800", "#90a4ae"];
+  for (let row = 0; row < 6; row++) {
+    const y = -90 + row * 9;
+    g.fillStyle = row % 2 === 0 ? "#5d6670" : "#4a525c";
+    g.fillRect(172, y, 616, 8);
+  }
+  for (let i = 0; i < 900; i++) {
+    const x = 172 + Math.random() * 616;
+    const y = -90 + Math.floor(Math.random() * 6) * 9 + Math.random() * 6;
+    g.fillStyle = palette[Math.floor(Math.random() * palette.length)];
+    g.fillRect(x, y, 1.6, 1.6);
+  }
+
+  g.fillStyle = "#dedede";
+  g.fillRect(160, -100, 640, 8);
+  g.fillStyle = "#9e9e9e";
+  g.fillRect(160, -92, 640, 2);
+
+  g.fillStyle = "#7a6a55";
+  g.fillRect(170, -36, 620, 24);
+  g.fillStyle = "#ffffff";
+  for (let x = 180; x < 790; x += 26) {
+    g.fillRect(x, -36, 2, 24);
+  }
+}
+
+function getTrackCanvas() {
+  if (trackCache) return trackCache;
+  const c = document.createElement("canvas");
+  c.width = WORLD_W * BAKE;
+  c.height = BAKE_H * BAKE;
+  const g = c.getContext("2d");
+  g.setTransform(BAKE, 0, 0, BAKE, 0, -BAKE_TOP * BAKE);
+  const { cx, cy, hl } = GEO;
+
+  g.fillStyle = "#3f7d30";
+  g.fillRect(0, BAKE_TOP, WORLD_W, BAKE_H);
+  for (let x = 0; x < WORLD_W; x += 30) {
+    g.fillStyle = "rgba(255,255,255,0.035)";
+    g.fillRect(x, BAKE_TOP, 15, BAKE_H);
+  }
+  for (let i = 0; i < 1400; i++) {
+    g.fillStyle = Math.random() < 0.5 ? "rgba(20,60,10,0.12)" : "rgba(180,230,120,0.08)";
+    g.fillRect(Math.random() * WORLD_W, BAKE_TOP + Math.random() * BAKE_H, 2 + Math.random() * 4, 1 + Math.random() * 2);
+  }
+
+  drawStands(g);
+
+  const dirt = RACE_GOING === "良" ? "#9c7b5b" : RACE_GOING === "稍重" ? "#8a6a4c" : "#6e5238";
+  buildStadium(g, boundaryR(NUM) + 6);
+  g.fillStyle = dirt;
+  g.fill();
+
+  g.save();
+  buildStadium(g, boundaryR(NUM) + 6);
+  g.clip();
+  for (let i = 0; i < 4200; i++) {
+    const x = Math.random() * WORLD_W;
+    const y = Math.random() * WORLD_H;
+    g.fillStyle = Math.random() < 0.5 ? "rgba(60,35,15,0.20)" : "rgba(235,205,165,0.16)";
+    g.fillRect(x, y, 1 + Math.random() * 2, 1 + Math.random());
+  }
+  for (let k = 1; k < NUM; k++) {
+    buildStadium(g, laneR(k - 1) + 0.5);
+    g.strokeStyle = "rgba(70,40,15,0.12)";
+    g.lineWidth = 6;
+    g.stroke();
+  }
+  g.restore();
+
+  buildStadium(g, boundaryR(0) - 2);
+  g.fillStyle = "#3f7d30";
+  g.fill();
+
+  for (let k = 0; k <= NUM; k++) {
+    buildStadium(g, boundaryR(k));
+    if (k === 0 || k === NUM) {
+      g.strokeStyle = "#ffffff";
+      g.lineWidth = 3;
+      g.setLineDash([]);
+    } else {
+      g.strokeStyle = "rgba(255,255,255,0.5)";
+      g.lineWidth = 1.2;
+      g.setLineDash([8, 6]);
+    }
+    g.stroke();
+  }
+  g.setLineDash([]);
+
+  buildStadium(g, boundaryR(0));
+  g.strokeStyle = "rgba(255,255,255,0.9)";
+  g.lineWidth = 1;
+  g.stroke();
+
+  // ゴール板
+  const gx = cx - hl + GOAL_U;
+  g.strokeStyle = "#ffffff";
+  g.lineWidth = 3;
+  g.beginPath();
+  g.moveTo(gx, cy + boundaryR(0));
+  g.lineTo(gx, cy + boundaryR(NUM));
+  g.stroke();
+
+  g.fillStyle = "rgba(255,255,255,0.85)";
+  g.font = "bold 13px sans-serif";
+  g.textAlign = "center";
+  g.fillText("GOAL", gx, cy + boundaryR(NUM) + 16);
+  g.font = "bold 16px sans-serif";
+  g.fillStyle = "rgba(255,255,255,0.18)";
+  g.fillText("左回り", cx, cy + 6);
+  g.textAlign = "left";
+
+  trackCache = c;
+  return c;
+}
+
+// ---------- レース描画（上空からの俯瞰） ----------
+function draw() {
+  ctx = mainCtx;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const sky = ctx.createLinearGradient(0, 0, 0, VIEW_H);
+  sky.addColorStop(0, "#5b8fb9");
+  sky.addColorStop(0.4, "#9cc3d9");
+  sky.addColorStop(1, "#3f7d30");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+
+  const z = camZoom;
+  ctx.setTransform(z, 0, 0, z * TILT, VIEW_W / 2 - camX * z, VIEW_H / 2 - camY * z * TILT);
+
+  ctx.fillStyle = "#3f7d30";
+  ctx.fillRect(-1000, -1000, 4000, 4000);
+  ctx.drawImage(getTrackCanvas(), 0, BAKE_TOP, WORLD_W, BAKE_H);
+
+  // ゲートの線（全馬が並ぶ横一列）
+  if (!race || race.phase === "gate") {
+    const gpBottom = trackPoint(laneR(NUM - 1), GATE_U);
+    const gpTop = trackPoint(laneR(0), GATE_U);
+    ctx.save();
+    ctx.strokeStyle = "rgba(255,255,255,0.95)";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(gpTop.x, gpTop.y - 14);
+    ctx.lineTo(gpBottom.x, gpBottom.y + 14);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  dustList.forEach(d => {
+    const alpha = (1 - d.life / d.max) * 0.4;
+    ctx.fillStyle = `rgba(200,170,125,${alpha.toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  const t = race ? race.t : 0;
+  const items = HORSES.map((_, i) => {
+    const hs = race ? race.horses[i] : { prog: 0, phase: i * 1.3, finished: false };
+    return { i, hs };
+  });
+  items.sort((a, b) => {
+    if (a.i === selectedIndex) return 1;
+    if (b.i === selectedIndex) return -1;
+    return a.hs.prog - b.hs.prog;
+  });
+
+  items.forEach(({ i, hs }) => {
+    const lane = laneOf(i);
+    const u = GATE_U + hs.prog * laneLen(lane);
+    const p = trackPoint(laneR(lane), u);
+    const cyc = t * 12 + hs.phase;
+    const amp = hs.finished || !race || race.phase === "gate" ? 0 : 1;
+    drawHorse(p.x, p.y, p.ang, HORSES[i], i + 1, frameOf(i), cyc, amp, i === selectedIndex);
+  });
+
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+
+  const sun = ctx.createLinearGradient(0, 0, VIEW_W * 0.6, VIEW_H * 0.6);
+  sun.addColorStop(0, "rgba(255,240,200,0.12)");
+  sun.addColorStop(1, "rgba(255,240,200,0)");
+  ctx.fillStyle = sun;
+  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+
+  const vg = ctx.createRadialGradient(VIEW_W / 2, VIEW_H / 2, VIEW_W * 0.3, VIEW_W / 2, VIEW_H / 2, VIEW_W * 0.75);
+  vg.addColorStop(0, "rgba(0,0,0,0)");
+  vg.addColorStop(1, "rgba(0,0,0,0.5)");
+  ctx.fillStyle = vg;
+  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+
+  if (race) {
+    ctx.fillStyle = "#e53935";
+    roundRect(ctx, 16, 14, 64, 24, 6);
+    ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold 14px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("LIVE", 48, 31);
+    ctx.textAlign = "left";
+  }
+
+  if (race && race.phase === "gate") {
+    drawBanner("ゲートイン");
+  }
+  if (race && race.phase === "finish") {
+    if (race.finishT < 1.0) {
+      drawBanner("写真判定中…");
+    } else {
+      const w = race.order[0];
+      drawBanner(`🏆 優勝　枠${gateOf(w)}・${w + 1}番 ${HORSES[w].name}（${HORSES[w].jockey}）`);
+    }
+  }
+
+  drawMinimap();
+}
+
+function drawBanner(text) {
+  ctx.font = "bold 24px sans-serif";
+  const w = ctx.measureText(text).width + 40;
+  ctx.fillStyle = "rgba(0,0,0,0.6)";
+  roundRect(ctx, VIEW_W / 2 - w / 2, 60, w, 44, 8);
+  ctx.fill();
+  ctx.fillStyle = "#ffeb3b";
+  ctx.textAlign = "center";
+  ctx.fillText(text, VIEW_W / 2, 90);
+  ctx.textAlign = "left";
+}
+
+// レース用の馬体（上空から・勝負服・ゼッケンは枠の色）
+function drawHorse(x, y, ang, h, num, frame, cyc, amp, isMine) {
+  const coat = COAT[h.coat] || "#6b4226";
+  const silk = frame.bg;
+  const helmet = "#1a1a1a";
+
+  if (isMine) {
+    ctx.beginPath();
+    ctx.strokeStyle = "rgba(255,235,59,0.9)";
+    ctx.lineWidth = 1.2;
+    ctx.arc(x, y, 15, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  ctx.save();
+  ctx.translate(x + 1.5, y + 2.5);
+  ctx.rotate(ang);
+  ctx.fillStyle = "rgba(0,0,0,0.12)";
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 19, 11, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "rgba(0,0,0,0.3)";
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 16, 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(ang);
+
+  const legs = [
+    { lx: 7,  ly: -4, off: 0 },
+    { lx: 7,  ly: 4,  off: 1.3 },
+    { lx: -7, ly: -4, off: 2.6 },
+    { lx: -7, ly: 4,  off: 3.9 }
+  ];
+  legs.forEach(L => {
+    const sw = Math.sin(cyc + L.off) * amp * 5;
+    const ex = L.lx + sw;
+    const ey = L.ly * 1.55;
+    ctx.strokeStyle = "#1d130c";
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(L.lx, L.ly * 0.8);
+    ctx.lineTo(ex, ey);
+    ctx.stroke();
+    ctx.fillStyle = "#0c0703";
+    ctx.beginPath();
+    ctx.arc(ex, ey, 1.2, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  const tw = Math.sin(cyc * 0.5) * amp * 1.5;
+  ctx.strokeStyle = shade(coat, -0.25);
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-11, 0);
+  ctx.quadraticCurveTo(-18, tw, -23, tw * 1.6 + 1);
+  ctx.stroke();
+
+  ctx.fillStyle = coat;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 13, 6.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  const bodyShade = ctx.createRadialGradient(-3, -2, 1, 0, 0, 14);
+  bodyShade.addColorStop(0, "rgba(255,255,255,0.35)");
+  bodyShade.addColorStop(0.55, "rgba(0,0,0,0.05)");
+  bodyShade.addColorStop(1, "rgba(0,0,0,0.45)");
+  ctx.fillStyle = bodyShade;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 13, 6.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = coat;
+  ctx.beginPath();
+  ctx.moveTo(8, -4.5);
+  ctx.quadraticCurveTo(13, -5.5, 15, -3);
+  ctx.lineTo(15, 3);
+  ctx.quadraticCurveTo(13, 5.5, 8, 4.5);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = shade(coat, -0.4);
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(8, -4.2);
+  ctx.quadraticCurveTo(13, -5.2, 15, -3.2);
+  ctx.stroke();
+
+  ctx.fillStyle = shade(coat, -0.5);
+  ctx.beginPath();
+  ctx.moveTo(14, -2.5); ctx.lineTo(13.5, -5.5); ctx.lineTo(15.5, -3);
+  ctx.closePath(); ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(14, 2.5); ctx.lineTo(13.5, 5.5); ctx.lineTo(15.5, 3);
+  ctx.closePath(); ctx.fill();
+
+  ctx.fillStyle = coat;
+  ctx.beginPath();
+  ctx.ellipse(17.5, 0, 5, 3.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+  const headShade = ctx.createRadialGradient(17, -1, 0.5, 17.5, 0, 5);
+  headShade.addColorStop(0, "rgba(255,255,255,0.3)");
+  headShade.addColorStop(1, "rgba(0,0,0,0.35)");
+  ctx.fillStyle = headShade;
+  ctx.beginPath();
+  ctx.ellipse(17.5, 0, 5, 3.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#3b2a1a";
+  ctx.beginPath();
+  ctx.ellipse(21, 0, 2.2, 2.3, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#111";
+  ctx.beginPath();
+  ctx.arc(16, -1.7, 0.8, 0, Math.PI * 2);
+  ctx.fill();
+
+  // ゼッケン（枠の色・馬番）
+  ctx.fillStyle = frame.bg;
+  ctx.fillRect(-9.5, -4.6, 6.5, 9.2);
+  ctx.strokeStyle = "#333";
+  ctx.lineWidth = 0.5;
+  ctx.strokeRect(-9.5, -4.6, 6.5, 9.2);
+  ctx.fillStyle = frame.fg;
+  ctx.font = "bold 6px sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(String(num), -6.25, 0.2);
+  ctx.textBaseline = "alphabetic";
+  ctx.textAlign = "left";
+
+  // 騎手の勝負服（枠と同じ色）とヘルメット
+  ctx.fillStyle = silk;
+  ctx.strokeStyle = "rgba(0,0,0,0.45)";
+  ctx.lineWidth = 0.4;
+  ctx.beginPath();
+  ctx.ellipse(-1.2, 0, 3.6, 2.6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = helmet;
+  ctx.beginPath();
+  ctx.arc(1.6, 0, 2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "rgba(255,255,255,0.5)";
+  ctx.beginPath();
+  ctx.arc(1.1, -0.6, 0.6, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawMinimap() {
+  const mw = 196;
+  const s = mw / WORLD_W;
+  const mh = WORLD_H * s;
+  const mx = VIEW_W - mw - 16;
+  const my = 14;
+
+  ctx.fillStyle = "rgba(0,0,0,0.55)";
+  roundRect(ctx, mx - 6, my - 6, mw + 12, mh + 12, 6);
+  ctx.fill();
+
+  ctx.strokeStyle = "rgba(255,255,255,0.8)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  const P = perim(laneR(0));
+  for (let u = 0; u <= P; u += 5) {
+    const p = trackPoint(laneR(0), u);
+    const px = mx + p.x * s, py = my + p.y * s;
+    if (u === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.stroke();
+
+  const pts = horseWorldPositions();
+  const order = HORSES.map((_, i) => i);
+  order.sort((a, b) => (a === selectedIndex) - (b === selectedIndex));
+  order.forEach(i => {
+    const px = mx + pts[i].x * s, py = my + pts[i].y * s;
+    if (i === selectedIndex) {
+      ctx.strokeStyle = "#ffeb3b";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(px, py, 5, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.fillStyle = frameOf(i).bg;
+    ctx.strokeStyle = "#333";
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.arc(px, py, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  });
+}
+
+// ================== 結果画面 ==================
+function finishRace() {
+  cancelAnimationFrame(animId);
+  showScreen("screen-result");
+
+  const body = document.getElementById("resultBody");
+  body.innerHTML = "";
+
+  let myRank = -1;
+  race.order.forEach((horseIdx, rank) => {
+    const h = HORSES[horseIdx];
+    const tr = document.createElement("tr");
+    if (horseIdx === selectedIndex) {
+      tr.className = "mine";
+      myRank = rank;
+    } else if (rank === 0) {
+      tr.className = "first";
+    }
+    tr.innerHTML = `
+      <td>${rank + 1}着</td>
+      <td>${gateOf(horseIdx)}</td>
+      <td>${horseIdx + 1}</td>
+      <td>${h.name}</td>
+      <td>${h.jockey}</td>
+      <td>${race.horses[horseIdx].finishTime.toFixed(2)} 秒</td>
+      <td>${PRIZES[rank].toLocaleString()}円</td>
+    `;
+    body.appendChild(tr);
+  });
+
+  const banner = document.getElementById("resultBanner");
+  const myHorse = HORSES[selectedIndex];
+  banner.innerHTML = `
+    枠${gateOf(selectedIndex)}・${selectedIndex + 1}番 ${myHorse.name}（${myHorse.jockey}騎手）は <strong>${myRank + 1}着</strong>！
+    <span class="amount">賞金（馬券）${PRIZES[myRank].toLocaleString()}円</span>
+  `;
+}
+
+// ================== 次のレースへ（出走表に戻る） ==================
+document.getElementById("backBtn").addEventListener("click", () => {
+  race = null;
+  selectedIndex = null;
+  padZoomOn = false;
+  dustList = [];
+  clockEl.textContent = "0.0 秒";
+  raceStatusEl.textContent = "📢 ゲートイン中…";
+  liveRankEl.innerHTML = "";
+  commentaryEl.innerHTML = "";
+  camMode = "all";
+  document.querySelectorAll(".cam-btn").forEach((b, idx) => b.classList.toggle("active", idx === 0));
+  resetCamera();
+  setupPaddockScreen();
+  showScreen("screen-paddock");
+});
+
+// ================== 初期化 ==================
+setupPaddockScreen();
+resetCamera();
+draw();
+</script>
+
+</body>
+</html>
